@@ -2,4 +2,4 @@
 
 ## Stock price data was obtained via yfinance package (https://github.com/ranaroussi/yfinance)
 
-## Link to web app: [efficient_frontier_with_streamlit](https://efficientfrontierwithapp-enyvqqrwj7awxqbpbrn599.streamlit.app/)
+## Link to web app: [efficient_frontier_with_streamlit](https://efficientfron-gwy3goxos2y39c4dhkjsb3.streamlit.app/)
