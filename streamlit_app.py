@@ -4,8 +4,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 plt.style.use('fivethirtyeight')
 
-from vnstock import *
-
 from calculate import *
 from graph import *
 
@@ -26,6 +24,8 @@ end = end.strftime("%Y-%m-%d")
 
 # ticker_list
 ticker_list = pd.read_csv(r"listing_companies_enhanced-2023.csv")
+# keep only HOSE stocks: Yahoo Finance has almost no price history for HNX and UPCoM
+ticker_list = ticker_list[ticker_list['comGroupCode'] == 'VNINDEX']
 
 # input widget to choose stock option
 tickers = st.multiselect("Select two or more stocks:", ticker_list['ticker'])
@@ -33,8 +33,16 @@ tickers = st.multiselect("Select two or more stocks:", ticker_list['ticker'])
 st.markdown("# Price trend ")
 if len(tickers) != 0:
 # create price df
-        prices_df = calculate_prices_df(tickers, start, end)
-        st.pyplot(stock_price_trend_graph(prices_df, start_date= start, end_date= end))
+        downloaded_df = calculate_prices_df(tickers, start, end)
+        missing = [t for t in tickers if t not in downloaded_df.columns]
+        if missing:
+                st.warning("Yahoo Finance has no data in this period for: {}. These stocks are left out. \
+                        (They may have been listed later or delisted.)".format(", ".join(missing)))
+        # keep only stocks that have data, so the calculations below match prices_df
+        tickers = list(downloaded_df.columns)
+        if len(tickers) != 0:
+                prices_df = downloaded_df
+                st.pyplot(stock_price_trend_graph(prices_df, start_date= start, end_date= end))
 else:
         st.markdown("<h3 style='text-align: center; color: green;'>Choose stock option to make futher calculations </h3>", unsafe_allow_html=True)
 

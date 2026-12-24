@@ -6,17 +6,32 @@ import datetime
 import warnings
 warnings.filterwarnings("ignore")
 
-from vnstock import *
+import yfinance as yf
 
 def calculate_prices_df(stock_list, start_date, end_date):
-    data = []
-    for stock in stock_list:
-        stock_df = stock_historical_data(symbol= stock, start_date = start_date, end_date = end_date)
-        data.append(stock_df['Close'])
-    
-    prices_df = pd.DataFrame(data).T
-    prices_df.columns = stock_list
-    return prices_df
+    """Adjusted close prices from Yahoo Finance, one column per ticker.
+
+    Tickers that Yahoo has no data for in the period are left out of the result.
+    """
+    # Yahoo lists Vietnamese stocks with the ".VN" suffix, and its end date is exclusive
+    symbols = [stock + ".VN" for stock in stock_list]
+    end_date = pd.Timestamp(end_date) + pd.Timedelta(days=1)
+    data = yf.download(symbols, start=start_date, end=end_date.strftime("%Y-%m-%d"),
+                       auto_adjust=True, progress=False)
+    if data.empty:
+        return pd.DataFrame()
+
+    prices_df = data['Close'].reindex(columns=symbols)
+    volume_df = data['Volume'].reindex(columns=symbols)
+    prices_df.columns = volume_df.columns = stock_list
+    prices_df = prices_df.dropna(axis=1, how='all').dropna(how='all')
+    volume_df = volume_df.loc[prices_df.index, prices_df.columns]
+
+    # Yahoo fills market holidays with the previous price and zero volume.
+    # Drop those rows, otherwise they add fake zero returns and understate volatility.
+    no_trade = (volume_df.fillna(0) == 0).all(axis=1)
+    no_change = (prices_df.diff().fillna(0) == 0).all(axis=1)
+    return prices_df[~(no_trade & no_change)]
 
 def calculate_returns_df(prices_df):
     returns_df = prices_df / prices_df.shift(1)
